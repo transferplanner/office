@@ -1,0 +1,56 @@
+{
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "functions": {
+    "source": "functions",
+    "ignore": ["node_modules", ".git", "*.local.*"]
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "**/.*",
+      "**/node_modules/**",
+      "tests/**",
+      "tools/**",
+      "functions/**",
+      "__pycache__/**",
+      "serve.py",
+      "package.json",
+      "storage.rules",
+      "src/data/integrations-config.local.js",
+      "*.local.json",
+      "src/data/*.example.js"
+    ],
+    "rewrites": [
+      { "source": "/api/proxy", "function": "proxy" },
+      { "source": "/api/provider", "function": "providerCall" },
+      { "source": "/api/github/pr", "function": "githubPullRequest" },
+      { "source": "/api/canva/config", "function": "canvaConfig" },
+      { "source": "/api/canva/token", "function": "canvaToken" },
+      { "source": "/callback", "destination": "/index.html" }
+    ],
+    "headers": [
+      {
+        "source": "/src/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+        ]
+      },
+      {
+        "source": "/index.html",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+        ]
+      },
+      {
+        "source": "/assets/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=86400" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+[
+  {
+    "origin": [
+      "https://office-9a4d4.web.app",
+      "https://office-9a4d4.firebaseapp.com",
+      "http://localhost:4173",
+      "http://127.0.0.1:4173"
+    ],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type", "Content-Length", "Content-Encoding"],
+    "maxAgeSeconds": 3600
+  }
+]

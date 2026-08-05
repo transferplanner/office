@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+firebase-debug*.log
+src/data/firebase-config.local.js
+src/data/integrations-config.local.js
+*.local.json
+
+# 배포 캐시와 개인 설정
+.firebase/
+.claude/settings.local.json

@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// 설정값은 브라우저에 실릴 수밖에 없다. 보호는 여기서 한다.
+service firebase.storage {
+  match /b/{bucket}/o {
+    // 팀 저장소는 로그인한 사람만 읽고 쓴다.
+    match /team-repositories/{path=**} {
+      allow read: if request.auth != null;
+      // 10MB 제한. 앱에서 막는 것과 같은 값을 서버에서도 막는다.
+      allow write: if request.auth != null
+        && request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // 그 밖의 경로는 아무도 손대지 못한다.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

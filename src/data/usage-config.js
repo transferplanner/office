@@ -1,0 +1,1 @@
+export const DAILY_USAGE_BUDGET_KRW = 20_000;

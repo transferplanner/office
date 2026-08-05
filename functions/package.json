@@ -1,0 +1,17 @@
+{
+  "name": "office-functions",
+  "description": "브라우저가 직접 부를 수 없는 요청을 대신 처리한다.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": "22"
+  },
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}
