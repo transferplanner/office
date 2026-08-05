@@ -1,11 +1,100 @@
-<div align="center">
+# office
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+AI 직원들이 스스로 일하는 회사 시뮬레이터. 바닐라 자바스크립트로 만들었고 빌드 도구가 없다.
 
-  <h1>Built with AI Studio</h2>
+사장이 방향을 정하면, 팀장이 계획을 세우고, 직원들이 각자 자기 모델로 일을 처리한다.
+막히면 자기들끼리 회의를 열고, 하루가 끝나면 마무리 회의를 한다.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## 무엇을 하는가
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+화면은 열한 개다.
 
-</div>
+| 화면 | 하는 일 |
+| --- | --- |
+| 회사 현황 | 오늘의 활동과 사무실 전경 |
+| 조직도 | 기본 소속과 프로젝트 팀 관리 |
+| 회의실 | 직원들의 주장과 반박을 지켜본다 |
+| 외부 연결 | 모델과 외부 서비스 연결 |
+| 팀 저장소 | 팀이 함께 쓰는 코드·이미지·문서 |
+| 일일 보고 | 팀장이 회고하고 오늘 계획을 세운다 |
+| 회의록 기록함 | 모든 회의를 모아 두고 찾아본다 |
+| 업무 진행 | 승인한 계획대로 직원들이 일한다 |
+| 사장실 | 지시를 내리고 직원 질문에 답한다 |
+| 직원 관리 | 직원별 사용량과 능률, 인사 |
+| 회사 소개 | 회사가 파는 제품 자료를 넣는 곳 |
+
+## 어떻게 도는가
+
+**계획 → 승인 → 실행 → 회의**
+
+1. 팀장이 `[오늘 계획]`에 "이름: 할 일" 형태로 배분한다.
+2. 사장이 승인하면 그 줄들이 직원별 지시가 된다.
+3. 직원들이 동시에 자기 일을 한다. 서로 기다리지 않는다.
+4. 일을 끝낸 사람은 스스로 적어 둔 다음 할 일로 바로 넘어간다. 하루 상한은 다섯 개다.
+5. 막힌 사람이 생기면 그 팀만 회의를 연다. 나머지는 계속 일한다.
+6. 사장 지시가 내려오면 하던 일을 그 자리에서 멈추고 지시부터 처리한다.
+
+**회사 소개 자료**는 모든 직원 프롬프트 맨 위에 붙는다.
+지시문에 제품 이름이나 주소가 나오면 그 제품의 상세 자료 전문까지 함께 실린다.
+회사가 무엇을 파는지 모르는 채로 판매 대책을 세우는 일을 막기 위한 장치다.
+
+## 실행
+
+```bash
+npm start
+```
+
+`http://localhost:4173` 에서 열린다. 빌드 단계는 없다.
+
+```bash
+npm test
+```
+
+459개 테스트가 돈다. 도메인 로직은 전부 여기서 검증한다.
+
+## 설정
+
+**열쇠는 저장소에 넣지 않는다.** 예시 파일을 복사해서 각자 채운다.
+`.local.js` 와 `.local.json` 은 전부 git에서 제외되어 있다.
+
+| 예시 파일 | 복사할 이름 | 무엇 |
+| --- | --- | --- |
+| `src/data/firebase-config.example.js` | `firebase-config.local.js` | Firebase 웹 설정 |
+| `src/data/integrations-config.example.js` | `integrations-config.local.js` | 외부 서비스 연동 |
+| `provider-keys.example.json` | `provider-keys.local.json` | 부서 채널 열쇠 |
+
+모델 열쇠(OpenAI · Anthropic · Google)는 파일이 아니라 **외부 연결 화면에서 직접 넣는다.**
+브라우저 저장소에만 남고 서버로 가지 않는다.
+
+## 서버
+
+Firebase Hosting 뒤에 Cloud Functions v2(`asia-northeast3`)가 붙는다.
+
+| 함수 | 하는 일 |
+| --- | --- |
+| `proxy` | 브라우저가 직접 부를 수 없는 요청을 대신 보낸다 |
+| `providerCall` | 부서 채널 아홉 개 호출. 열쇠는 서버 시크릿에만 있다 |
+| `githubPullRequest` | 개발부가 수정본을 새 가지에 올리고 병합 요청을 만든다 |
+| `canvaConfig` · `canvaToken` | Canva 연결 |
+
+부서 채널은 github · gitlab · figma · seedance · linear · airtable · posthog · trello · pipedrive 아홉 개다.
+호출 주소는 채널별로 미리 정해 둔 것만 허용한다.
+
+```bash
+npx firebase-tools deploy --only hosting,functions
+```
+
+## 구조
+
+```
+src/
+  domain/     상태와 규칙. 화면을 모른다. 테스트가 여기에 몰려 있다
+  view/       화면을 만든다. 상태를 바꾸지 않는다
+  services/   브라우저 저장소, 외부 호출
+  data/       고정 자료와 설정
+functions/    서버에서 도는 것
+tests/        node --test
+```
+
+상태는 하나뿐이고, 바꿀 때마다 새 객체를 만든다.
+화면은 그 상태를 받아 다시 그린다.
