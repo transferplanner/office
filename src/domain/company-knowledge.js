@@ -1,3 +1,4 @@
+import { sanitizeAttachments } from "./company-attachments.js";
 // 회사가 무엇을 파는지 직원들에게 알려 주는 자료칸.
 // 팀 저장소는 팀별 자료지만, 이건 전 직원이 똑같이 들고 다니는 회사 소개다.
 // 이게 없으면 직원들은 제품을 본 적도 없이 판매 대책을 세우게 된다.
@@ -41,6 +42,8 @@ export function createProduct(input = {}) {
     product[field] = trimField(input[field]);
   }
   product.docs = sanitizeDocs(input.docs);
+  // 붙인 파일들. 뽑아 둔 글자만 들고 있는다.
+  product.attachments = sanitizeAttachments(input.attachments);
   return product;
 }
 
