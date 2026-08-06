@@ -19,7 +19,8 @@ test("초기 화면 자료에 사무실과 열 캐릭터가 포함된다", () =>
   )));
   assert.deepEqual(viewModel.scene.characters.map(({ allocation }) => allocation), [100, 80, 90, 100, 70, 60, 80, 85, 90, 85]);
   assert.equal(viewModel.metrics.length, 3);
-  assert.deepEqual(viewModel.metrics.map(({ value }) => value), ["10명", "2건", "₩0"]);
+  // 진행 업무는 프로젝트 팀 수가 아니라 오늘 받은 지시 수다. 시작 전에는 0건이다.
+  assert.deepEqual(viewModel.metrics.map(({ value }) => value), ["10명", "0건", "₩0"]);
   assert.equal(viewModel.employeePanel.visible, false);
 });
 

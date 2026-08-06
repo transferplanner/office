@@ -133,16 +133,61 @@ export function calculateUsageCost(usage, pricing, usdKrwRate) {
   return { costUsd, costKrw: usdKrwRate === null ? null : costUsd * usdKrwRate };
 }
 
+const ASSIGNMENT_LABELS = Object.freeze({
+  todo: "대기",
+  working: "진행 중",
+  blocked: "막힘",
+  done: "완료",
+});
+
+// 오늘 직원들이 받은 지시를 상태별로 센다.
+// 예전에는 프로젝트 팀 개수를 셌는데, 팀 수는 잘 안 바뀌어서 화면이 늘 같은 숫자였다.
+export function countAssignments(workdays) {
+  const entries = workdays && typeof workdays === "object" ? Object.values(workdays) : [];
+  const all = entries.flatMap((workday) => (
+    Array.isArray(workday?.assignments) ? workday.assignments : []
+  ));
+
+  const byStatus = all.reduce((counts, assignment) => {
+    const label = ASSIGNMENT_LABELS[assignment?.status] ?? "미분류";
+    return { ...counts, [label]: (counts[label] ?? 0) + 1 };
+  }, {});
+
+  return {
+    total: all.length,
+    // 아직 손대야 할 것. 완료를 뺀 나머지다.
+    open: all.filter(({ status }) => status !== "done").length,
+    byStatus,
+  };
+}
+
+// 왼쪽 아래에 걸리는 한 줄. 지금 회사가 어떤 상태인지 그대로 보여 준다.
+export function systemStatus({ errors = [], employeeCount = 0, runningCount = 0 } = {}) {
+  const real = (Array.isArray(errors) ? errors : []).filter(
+    (message) => typeof message === "string" && message.trim().length > 0,
+  );
+
+  if (real.length > 0) {
+    return { label: `오류 ${real.length}건`, detail: real[0], tone: "error" };
+  }
+  if (runningCount > 0) {
+    return { label: "작업 중", detail: `${runningCount}명 작업 중`, tone: "busy" };
+  }
+  return { label: "시스템 정상", detail: `${employeeCount}명 연결됨`, tone: "ok" };
+}
+
 export function createDashboardMetrics({
   employees,
-  projectTeams,
+  workdays,
+  runningIds,
   todayUsage,
   budgetKrw,
 }) {
-  const work = countActiveWork(projectTeams);
+  const work = countAssignments(workdays);
   const workDetail = Object.entries(work.byStatus)
-    .map(([status, count]) => `${status} ${count}건`)
-    .join(" · ") || "등록된 업무 없음";
+    .map(([status, count]) => `${status} ${count}`)
+    .join(" · ") || "받은 지시 없음";
+  const running = Array.isArray(runningIds) ? runningIds.length : 0;
   const pricingPending = Object.values(todayUsage?.modelUsage ?? {})
     .some((entry) => entry?.pricingStatus === "pending");
   const exchangePending = todayUsage?.costKrw === null && nonNegativeNumber(todayUsage?.costUsd) > 0;
@@ -155,7 +200,7 @@ export function createDashboardMetrics({
     {
       label: "활동 직원",
       value: `${Array.isArray(employees) ? employees.length : 0}명`,
-      detail: "전원 온라인",
+      detail: running > 0 ? `${running}명 작업 중` : "모두 쉬는 중",
     },
     { label: "진행 업무", value: `${work.total}건`, detail: workDetail },
     {
