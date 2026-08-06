@@ -13,6 +13,7 @@ import {
   QUESTION_LIMIT,
   sanitizeQuestions,
   unreadAnswers,
+  isEmptyQuestion,
 } from "../src/domain/questions.js";
 import { buildAssignmentPrompt, parseProgress } from "../src/domain/workday.js";
 import { handleUiAction } from "../src/domain/app-controller.js";
@@ -185,4 +186,44 @@ test("컨트롤러: 답하기를 누르면 그 질문만 입력 상태가 된다
   assert.equal(state.questions.answeringId, "q1");
   assert.match(focusSelector, /question-answer/);
   assert.equal(handleUiAction(state, { type: "cancel-answer" }).state.questions.answeringId, null);
+});
+
+test("답이 필요 없는 문구는 질문으로 안 본다", () => {
+  const empties = [
+    "없음", "없음.", "없습니다", "없다", "해당 없음", "해당사항 없음",
+    "질문 없음", "특이사항 없음", "N/A", "n/a", "none", "None.", "-", "–", "—",
+    // 앞에 목록 기호가 붙어 오는 경우. 실제로 이 형태가 사장실에 올라왔다.
+    "- 없음.", "– 없음.", "— 없음", "• 없음", "* 없음", "· 없음",
+    // 여러 줄이지만 전부 빈 말인 경우
+    "- 없음.\n- 없음.",
+    "", "   ", "\n\n",
+  ];
+
+  for (const text of empties) {
+    assert.equal(isEmptyQuestion(text), true, `걸러야 함: ${JSON.stringify(text)}`);
+  }
+});
+
+test("진짜 질문은 그대로 둔다", () => {
+  const real = [
+    "결제 수단을 토스로 갈까요 포트원으로 갈까요?",
+    "- 가격을 얼마로 정할지 알려주세요.",
+    "없는 자료가 있어서 진행이 어렵습니다. 어디서 받을까요?",
+    "해당 없음이라고 적힌 칸을 비워도 되나요?",
+  ];
+
+  for (const text of real) {
+    assert.equal(isEmptyQuestion(text), false, `남겨야 함: ${JSON.stringify(text)}`);
+  }
+});
+
+test("이미 올라와 있던 빈 말 질문도 불러올 때 걸러진다", () => {
+  const restored = sanitizeQuestions([
+    { id: "q1", employeeId: "e1", text: "결제 수단을 정해 주세요.", status: "pending" },
+    { id: "q2", employeeId: "e2", text: "- 없음.", status: "pending" },
+    { id: "q3", employeeId: "e3", text: "해당 없음", status: "answered" },
+    { id: "q4", employeeId: "e4", text: "가격을 얼마로 할까요?", status: "pending" },
+  ]);
+
+  assert.deepEqual(restored.map(({ id }) => id), ["q1", "q4"]);
 });

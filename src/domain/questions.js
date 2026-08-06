@@ -12,9 +12,29 @@ export function isQuestionStatus(status) {
   return Object.keys(QUESTION_STATUS).includes(status);
 }
 
+// 답이 필요 없는데 형식을 채우려고 적은 말들.
+// "없음", "해당 없음", "N/A" 같은 것이 그대로 사장실에 올라오면 볼 때마다 걸린다.
+// 앞에 목록 기호가 붙어 오는 경우가 많아 그것부터 떼고 본다.
+const NOTHING_PATTERN = /^(없(음|다|습니다)|해당\s*(사항\s*)?없(음|습니다)|질문\s*없(음|습니다)|특이\s*사항\s*없(음|습니다)|n\/?a|none|nothing)\.?$/i;
+
+function stripBullet(line) {
+  return line.replace(/^[\s\-–—•*·]+/, "").trim();
+}
+
+export function isEmptyQuestion(text) {
+  const body = typeof text === "string" ? text.trim() : "";
+  if (body.length === 0) return true;
+
+  const lines = body.split("\n").map(stripBullet).filter((line) => line.length > 0);
+  if (lines.length === 0) return true;
+
+  // 모든 줄이 빈 말이면 질문이 아니다.
+  return lines.every((line) => NOTHING_PATTERN.test(line));
+}
+
 export function createQuestion({ id, employeeId, employeeName, task, text, unitName, assignmentId, askedAt }) {
   const body = typeof text === "string" ? text.trim() : "";
-  if (body.length === 0) {
+  if (isEmptyQuestion(body)) {
     throw new Error("질문 내용이 비어 있습니다.");
   }
   if (!employeeId) {
@@ -111,7 +131,8 @@ export function sanitizeQuestions(raw) {
       && typeof entry.id === "string"
       && typeof entry.employeeId === "string"
       && typeof entry.text === "string"
-      && entry.text.trim().length > 0
+      // 예전에 올라온 "없음" 같은 것도 여기서 치운다.
+      && !isEmptyQuestion(entry.text)
       && isQuestionStatus(entry.status)
     ))
     .slice(0, QUESTION_LIMIT);

@@ -1,3 +1,4 @@
+import { isEmptyQuestion } from "./questions.js";
 // 승인된 팀장 계획을 직원별 지시로 쪼개고, 그 진행 상태를 관리한다.
 
 import {
@@ -336,7 +337,7 @@ export function parseProgress(content) {
 
   // 빈 칸으로 두라고 했을 때 모델이 흔히 쓰는 표현들을 걸러 낸다.
   const rawQuestion = questionMatch ? questionMatch[1].trim() : "";
-  const question = /^(없(음|습니다)|해당\s*없음|-|없다|N\/A|none)\.?$/i.test(rawQuestion) ? "" : rawQuestion;
+  const question = isEmptyQuestion(rawQuestion) ? "" : rawQuestion;
 
   const deliverable = splitDeliverable(text);
   // 산출물이 비면 완료로 치지 않는다. 말뿐인 보고를 완료로 세지 않기 위해서다.
