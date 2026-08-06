@@ -4,7 +4,11 @@
   },
   "functions": {
     "source": "functions",
-    "ignore": ["node_modules", ".git", "*.local.*"]
+    "ignore": [
+      "node_modules",
+      ".git",
+      "*.local.*"
+    ]
   },
   "hosting": {
     "public": ".",
@@ -25,30 +29,66 @@
       "src/data/*.example.js"
     ],
     "rewrites": [
-      { "source": "/api/proxy", "function": "proxy" },
-      { "source": "/api/provider", "function": "providerCall" },
-      { "source": "/api/github/pr", "function": "githubPullRequest" },
-      { "source": "/api/canva/config", "function": "canvaConfig" },
-      { "source": "/api/canva/token", "function": "canvaToken" },
-      { "source": "/callback", "destination": "/index.html" }
+      {
+        "source": "/api/proxy",
+        "function": "proxy"
+      },
+      {
+        "source": "/api/provider",
+        "function": "providerCall"
+      },
+      {
+        "source": "/api/github/pr",
+        "function": "githubPullRequest"
+      },
+      {
+        "source": "/api/canva/config",
+        "function": "canvaConfig"
+      },
+      {
+        "source": "/api/canva/token",
+        "function": "canvaToken"
+      },
+      {
+        "source": "/callback",
+        "destination": "/index.html"
+      }
     ],
     "headers": [
       {
+        "source": "/styles.css",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "/src/**",
         "headers": [
-          { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, must-revalidate"
+          }
         ]
       },
       {
         "source": "/index.html",
         "headers": [
-          { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, must-revalidate"
+          }
         ]
       },
       {
         "source": "/assets/**",
         "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=86400" }
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400"
+          }
         ]
       }
     ]

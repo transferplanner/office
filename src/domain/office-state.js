@@ -1,3 +1,4 @@
+import { createProfile } from "./company-profile.js";
 import {
   departments,
   employees,
@@ -179,7 +180,7 @@ export function createInitialState({
     workdays: { entries: {}, running: [], cooldowns: {}, error: null },
     directives: { entries: [], draft: null, error: null },
     // 회사가 무엇을 파는지. 직원 프롬프트 맨 위에 붙어 나간다.
-    companyKnowledge: { products: [], editingId: null, error: null },
+    companyKnowledge: { products: [], profile: createProfile({}), editingId: null, error: null },
     questions: { entries: [], answeringId: null, error: null },
     taskforces: { entries: [], draftMemberIds: [], draftFilter: null, running: [], error: null },
     management: { stats: {}, dismissals: [], dismissingId: null, sort: "efficiency", error: null },
