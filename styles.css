@@ -858,3 +858,121 @@ main { min-width: 0; padding: 28px clamp(20px, 3vw, 46px) 44px; }
   margin: 0.5rem 0 0;
   font-size: 0.95rem;
 }
+
+/* 회사 이름과 로고 편집 */
+.company-brand-form {
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.12));
+  border-radius: 12px;
+  padding: 1rem 1.125rem;
+  background: var(--surface, #fff);
+}
+
+.company-brand-form h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.company-brand-row {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 0.75rem;
+  align-items: end;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .company-brand-row { grid-template-columns: auto 1fr; }
+  .company-brand-row .company-field:last-child { grid-column: 1 / -1; }
+}
+
+/* 회사 소개 화면의 보조 버튼. label 로도 쓰이므로 함께 잡는다. */
+.ghost-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 11px 16px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 900;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ghost-button:hover { background: color-mix(in srgb, var(--amber), white 70%); }
+
+.brand-preview {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  background: var(--amber, #d8a657);
+  color: var(--ink, #1a1a1a);
+  border: 2px solid white;
+  box-shadow: 3px 3px 0 #000;
+  font: 900 22px/1 ui-monospace, monospace;
+  overflow: hidden;
+}
+
+.brand-preview img {
+  display: block;
+  /* 미리보기 칸은 46px, 테두리 2px씩이라 안쪽은 42px이다. */
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.company-logo-pick {
+  cursor: pointer;
+}
+
+.brand-mark.has-logo {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.brand-mark.has-logo img {
+  display: block;
+  /* 칸이 38px, 테두리가 위아래 2px씩이라 안쪽은 34px이다.
+     퍼센트로 잡으면 격자가 그림 비율만큼 늘어나 칸을 넘는다. 픽셀로 못 박는다. */
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+/* 왼쪽 아래 상태 표시 — 실제 상태에 따라 색이 바뀐다 */
+.sidebar-foot.is-busy .live-dot { background: #d8a657; }
+.sidebar-foot.is-error .live-dot { background: #e05252; }
+.sidebar-foot.is-error strong { color: #ff8a8a; }
+.sidebar-foot small {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 회사 소개 — 붙인 파일 목록 */
+.company-attachments {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.company-attachments li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.14));
+  border-radius: 8px;
+  font-size: 0.82rem;
+}
+
+.attachment-name { font-weight: 700; }
+.attachment-size { margin-left: auto; opacity: 0.6; font-size: 0.76rem; }
+.company-attachments .ghost-button { padding: 5px 10px; font-size: 10px; }

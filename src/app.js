@@ -72,6 +72,9 @@ import {
 } from "./domain/auto-meeting.js";
 import { createWorkdayStorage } from "./services/workday-storage.js";
 import { collectDecisions, collectDeliverables } from "./domain/continuity.js";
+import { addAttachment, createAttachment, isReadableFile, removeAttachment as removeAttachmentFrom, toDocs } from "./domain/company-attachments.js";
+import { extractFileText } from "./services/file-text.js";
+import { createProfile, LOGO_MAX_BYTES, sanitizeProfile } from "./domain/company-profile.js";
 import {
   createProduct,
   formatCompanyBlock,
@@ -327,11 +330,15 @@ const directiveStorage = createDirectiveStorage(window.localStorage);
 state = updateDirectives(state, { entries: sanitizeDirectives(directiveStorage.load()) });
 
 const companyKnowledgeStorage = createCompanyKnowledgeStorage(window.localStorage);
-state = updateCompanyKnowledge(state, { products: sanitizeProducts(companyKnowledgeStorage.load()) });
+const savedCompany = companyKnowledgeStorage.load();
+state = updateCompanyKnowledge(state, {
+  products: sanitizeProducts(savedCompany.products),
+  profile: sanitizeProfile(savedCompany.profile),
+});
 
-function saveCompanyKnowledge(products) {
-  companyKnowledgeStorage.save(products);
-  state = updateCompanyKnowledge(state, { products, error: null });
+function saveCompanyKnowledge(products, profile = state.companyKnowledge.profile) {
+  companyKnowledgeStorage.save({ products, profile });
+  state = updateCompanyKnowledge(state, { products, profile, error: null });
 }
 const questionStorage = createQuestionStorage(window.localStorage);
 state = updateQuestions(state, { entries: sanitizeQuestions(questionStorage.load()) });
@@ -1725,6 +1732,37 @@ root.addEventListener("click", (event) => {
     return;
   }
 
+  if (action === "save-brand") {
+    event.preventDefault();
+    submitBrand(target.closest('[data-form="save-brand"]'));
+    return;
+  }
+
+  if (action === "clear-brand-logo") {
+    saveCompanyKnowledge(state.companyKnowledge.products, createProfile({
+      ...state.companyKnowledge.profile,
+      logo: "",
+    }));
+    render();
+    return;
+  }
+
+  if (action === "remove-attachment") {
+    const productId = target.dataset.productId;
+    const product = state.companyKnowledge.products.find(({ id }) => id === productId);
+    if (product) {
+      const attachments = removeAttachmentFrom(product.attachments, target.dataset.attachmentId);
+      const written = product.docs?.find(({ id }) => id === "written")?.body ?? "";
+      saveCompanyKnowledge(upsertProduct(state.companyKnowledge.products, createProduct({
+        ...product,
+        attachments,
+        docs: toDocs(written, attachments),
+      })));
+    }
+    render();
+    return;
+  }
+
   if (action === "save-product") {
     event.preventDefault();
     submitProduct(target.closest('[data-form="save-product"]'));
@@ -2335,6 +2373,53 @@ function submitRepositoryLink(linkForm) {
     });
 }
 
+// 붙인 파일에서 글자를 뽑아 그 제품 자료에 넣는다. 파일 자체는 어디에도 올리지 않는다.
+async function attachProductFile(productId, file) {
+  const product = state.companyKnowledge.products.find(({ id }) => id === productId);
+  if (!product) return;
+
+  if (!isReadableFile(file.name)) {
+    state = updateCompanyKnowledge(state, {
+      error: `${file.name}은 아직 읽지 못하는 형식입니다. 글자 파일이나 워드 문서를 올려 주세요.`,
+    });
+    render();
+    return;
+  }
+
+  try {
+    const text = await extractFileText(file);
+    const attachments = addAttachment(product.attachments, createAttachment({ name: file.name, text }));
+    const written = product.docs?.find(({ id }) => id === "written")?.body ?? "";
+    saveCompanyKnowledge(upsertProduct(state.companyKnowledge.products, createProduct({
+      ...product,
+      attachments,
+      docs: toDocs(written, attachments),
+    })));
+  } catch (error) {
+    state = updateCompanyKnowledge(state, {
+      error: `${file.name}: ${error instanceof Error ? error.message : "파일을 읽지 못했습니다."}`,
+    });
+  }
+  render();
+}
+
+// 왼쪽 위 회사 이름과 로고를 저장한다.
+function submitBrand(form) {
+  if (!form) return;
+  const value = (name) => form.querySelector(`[name="${name}"]`)?.value ?? "";
+  saveCompanyKnowledge(state.companyKnowledge.products, createProfile({
+    name: value("brandName"),
+    tagline: value("brandTagline"),
+    // 로고는 파일을 고를 때 미리 담아 둔 값을 그대로 쓴다.
+    logo: pendingBrandLogo ?? state.companyKnowledge.profile.logo,
+  }));
+  pendingBrandLogo = null;
+  render();
+}
+
+// 파일 선택기에서 고른 로고. 저장을 누를 때까지 여기 들고 있는다.
+let pendingBrandLogo = null;
+
 // 제품 카드를 저장한다. 상세 자료는 문서 한 장으로 보관한다.
 function submitProduct(form) {
   if (!form) return;
@@ -2343,6 +2428,8 @@ function submitProduct(form) {
   const body = value("doc").trim();
 
   try {
+    const existing = state.companyKnowledge.products.find(({ id }) => id === productId);
+    const attachments = existing?.attachments ?? [];
     const product = createProduct({
       id: productId || undefined,
       name: value("name"),
@@ -2352,7 +2439,8 @@ function submitProduct(form) {
       pitch: value("pitch"),
       difference: value("difference"),
       status: value("status"),
-      docs: body ? [{ id: `${productId || value("name")}-doc`, title: "상세 자료", body }] : [],
+      attachments,
+      docs: toDocs(body, attachments),
     });
     saveCompanyKnowledge(upsertProduct(state.companyKnowledge.products, product));
     state = updateCompanyKnowledge(state, { editingId: null });
@@ -2508,6 +2596,43 @@ root.addEventListener("submit", (event) => {
 });
 
 root.addEventListener("change", (event) => {
+  // 제품 자료 파일을 고르면 글자를 뽑아 바로 붙인다.
+  const productFile = event.target.closest?.(".product-file-input");
+  if (productFile) {
+    const file = productFile.files?.[0];
+    if (!file) return;
+    attachProductFile(productFile.dataset.productId, file);
+    return;
+  }
+
+  // 로고 파일을 고르면 읽어서 미리 담아 둔다. 저장을 눌러야 실제로 반영된다.
+  const logoInput = event.target.closest?.(".brand-logo-input");
+  if (logoInput) {
+    const file = logoInput.files?.[0];
+    if (!file) return;
+    if (file.size > LOGO_MAX_BYTES) {
+      state = updateCompanyKnowledge(state, {
+        error: `로고가 너무 큽니다. ${Math.round(LOGO_MAX_BYTES / 1024)}KB 이하로 골라 주세요.`,
+      });
+      render();
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingBrandLogo = String(reader.result);
+      // 고른 그림을 바로 보여 준다.
+      const preview = root.querySelector(".brand-preview");
+      if (preview) preview.innerHTML = `<img src="${pendingBrandLogo}" alt="">`;
+      state = updateCompanyKnowledge(state, { error: null });
+    };
+    reader.onerror = () => {
+      state = updateCompanyKnowledge(state, { error: "로고를 읽지 못했습니다." });
+      render();
+    };
+    reader.readAsDataURL(file);
+    return;
+  }
+
   const uploadInput = event.target.closest?.(".repository-upload-input");
   if (uploadInput) {
     const files = [...uploadInput.files];

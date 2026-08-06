@@ -51,6 +51,20 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+// 왼쪽 위 회사 이름과 로고. 회사 소개 화면에서 바꾼 값을 그대로 쓴다.
+function renderBrand(brand) {
+  // 크기를 태그에 직접 적는다. 스타일 파일이 옛날 것으로 남아 있어도 칸을 넘지 않는다.
+  const mark = brand.logo
+    ? `<span class="brand-mark has-logo" style="background:transparent;border-color:transparent;box-shadow:none;overflow:hidden;"><img src="${escapeHtml(brand.logo)}" alt="" width="34" height="34" style="display:block;width:34px;height:34px;object-fit:contain;"></span>`
+    : `<span class="brand-mark">${escapeHtml(brand.mark)}</span>`;
+  return `
+    <div class="brand">
+      ${mark}
+      <div><strong>${escapeHtml(brand.name)}</strong><small>${escapeHtml(brand.tagline)}</small></div>
+    </div>
+  `;
+}
+
 function renderNavigation(activeScene, badges = {}) {
   const items = [
     ["office", "회사 현황", "01"],
@@ -1356,8 +1370,27 @@ function renderProductForm(product = {}, { isNew = false } = {}) {
       ${field("status", "지금 상태", product.status, "스크립트 로딩 오류 있음, 계측 없음")}
       <label class="company-field company-field-wide">
         <span>상세 자료 (설명서·전략 문서를 그대로 붙여넣으세요)</span>
-        <textarea name="doc" rows="8" placeholder="이 제품을 맡은 직원에게만 전문이 전달됩니다.">${escapeHtml(product.docs?.[0]?.body ?? "")}</textarea>
+        <textarea name="doc" rows="8" placeholder="이 제품을 맡은 직원에게만 전문이 전달됩니다.">${escapeHtml(product.docs?.find(({ id: docId }) => docId === "written")?.body ?? "")}</textarea>
       </label>
+      <div class="company-field company-field-wide">
+        <span>파일 붙이기</span>
+        <p class="repo-note">글자 파일(txt · md · csv · json · 코드)과 워드 문서(docx)를 읽습니다. pdf와 이미지는 아직 못 읽습니다.</p>
+        ${(product.attachments ?? []).length === 0
+          ? '<p class="repo-note">붙인 파일이 없습니다.</p>'
+          : `<ul class="company-attachments">
+              ${product.attachments.map((file) => `
+                <li>
+                  <span class="attachment-name">${escapeHtml(file.name)}</span>
+                  <span class="attachment-size">${file.chars.toLocaleString("ko-KR")}자${file.truncated ? " (뒷부분 잘림)" : ""}</span>
+                  <button class="ghost-button" type="button" data-action="remove-attachment" data-product-id="${escapeHtml(id)}" data-attachment-id="${escapeHtml(file.id)}">빼기</button>
+                </li>
+              `).join("")}
+            </ul>`}
+        <label class="ghost-button company-logo-pick">
+          파일 고르기
+          <input type="file" class="product-file-input" data-product-id="${escapeHtml(id)}" accept=".txt,.md,.markdown,.csv,.tsv,.json,.yml,.yaml,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.sh,.sql,.docx" hidden />
+        </label>
+      </div>
       <div class="company-form-actions">
         <button class="primary-button" type="submit" data-action="save-product">${isNew ? "제품 추가" : "저장"}</button>
         ${isNew ? "" : `<button class="ghost-button" type="button" data-action="remove-product" data-product-id="${escapeHtml(id)}">삭제</button>`}
@@ -1371,6 +1404,35 @@ function renderCompanyScene(viewModel) {
 
   return `
     <section class="company-board" aria-label="회사 소개">
+      <form class="company-brand-form" data-form="save-brand">
+        <h3>회사 이름과 로고</h3>
+        <p class="repo-note">왼쪽 위에 걸리는 이름입니다.</p>
+        <div class="company-brand-row">
+          <span class="brand-preview">
+            ${viewModel.companyKnowledge.profile.logo
+              ? `<img src="${escapeHtml(viewModel.companyKnowledge.profile.logo)}" alt="" width="42" height="42" style="display:block;width:42px;height:42px;object-fit:contain;">`
+              : escapeHtml(viewModel.companyKnowledge.profile.mark)}
+          </span>
+          <label class="company-field">
+            <span>회사 이름</span>
+            <input type="text" name="brandName" value="${escapeHtml(viewModel.companyKnowledge.profile.name)}" placeholder="OFFICE" maxlength="40" />
+          </label>
+          <label class="company-field">
+            <span>한 줄 소개</span>
+            <input type="text" name="brandTagline" value="${escapeHtml(viewModel.companyKnowledge.profile.tagline)}" placeholder="AI COMPANY" maxlength="60" />
+          </label>
+        </div>
+        <div class="company-form-actions">
+          <label class="ghost-button company-logo-pick">
+            로고 고르기
+            <input type="file" accept="image/*" class="brand-logo-input" hidden />
+          </label>
+          ${viewModel.companyKnowledge.profile.logo
+            ? '<button class="ghost-button" type="button" data-action="clear-brand-logo">로고 지우기</button>'
+            : ""}
+          <button class="primary-button" type="submit" data-action="save-brand">저장</button>
+        </div>
+      </form>
       <p class="repo-note">여기 적은 내용은 팀장 계획, 직원 업무, 부서 업무, 자율 회의 프롬프트 맨 위에 붙어 나갑니다. 지시문에 제품 이름이나 주소가 나오면 그 제품의 상세 자료 전문까지 전달됩니다.</p>
       ${error ? `<p class="repo-error">${escapeHtml(error)}</p>` : ""}
       ${products.length === 0
@@ -1677,11 +1739,11 @@ export function renderOffice(root, viewModel) {
   root.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar">
-        <div class="brand"><span class="brand-mark">O</span><div><strong>OFFICE</strong><small>AI COMPANY</small></div></div>
+        ${renderBrand(viewModel.brand)}
         <nav aria-label="주요 메뉴">${renderNavigation(viewModel.activeScene, {
           directives: viewModel.directives.questions.pendingCount,
         })}</nav>
-        <div class="sidebar-foot"><span class="live-dot"></span><div><strong>시스템 정상</strong><small>${viewModel.employeeCount}명 연결됨</small></div></div>
+        <div class="sidebar-foot is-${escapeHtml(viewModel.systemStatus.tone)}"><span class="live-dot"></span><div><strong>${escapeHtml(viewModel.systemStatus.label)}</strong><small>${escapeHtml(viewModel.systemStatus.detail)}</small></div></div>
       </aside>
       <main>
         <header class="topbar">

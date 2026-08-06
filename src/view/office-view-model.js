@@ -1,7 +1,7 @@
 import { isProviderConnected, providerCatalog } from "../domain/connections.js";
 import { DEPARTMENT_APPS, departmentConfigOf } from "../domain/department-work.js";
 import { resolveEmployeeModel } from "../domain/model-selection.js";
-import { createDashboardMetrics } from "../domain/metrics.js";
+import { createDashboardMetrics, systemStatus } from "../domain/metrics.js";
 import { DAILY_USAGE_BUDGET_KRW } from "../data/usage-config.js";
 import {
   baseNameOf,
@@ -647,13 +647,30 @@ export function createOfficeViewModel(state) {
   const todayUsage = state.todayUsage && state.exchangeRate?.rate
     ? { ...state.todayUsage, costKrw: state.todayUsage.costUsd * state.exchangeRate.rate }
     : state.todayUsage;
+  // 지금 돌고 있는 것. 업무와 부서 일을 함께 센다.
+  const runningIds = [...state.workdays.running, ...state.departmentWork.running];
   const dashboardMetrics = createDashboardMetrics({
     employees: state.employees,
-    projectTeams: state.projectTeams,
+    workdays: state.workdays.entries,
+    runningIds,
     todayUsage,
     budgetKrw: DAILY_USAGE_BUDGET_KRW,
   });
   if (state.usageError) dashboardMetrics[2].detail = state.usageError;
+
+  const status = systemStatus({
+    errors: [
+      state.workdays.error,
+      state.briefings.error,
+      state.departmentWork.error,
+      state.questions.error,
+      state.organizationError,
+      state.companyKnowledge.error,
+      state.usageError,
+    ],
+    employeeCount: state.employees.length,
+    runningCount: runningIds.length,
+  });
 
   return {
     employeeCount: state.employees.length,
@@ -663,8 +680,10 @@ export function createOfficeViewModel(state) {
       error: state.authError,
     },
     activeScene: state.activeScene,
+    brand: state.companyKnowledge.profile,
     companyKnowledge: {
       products: state.companyKnowledge.products,
+      profile: state.companyKnowledge.profile,
       editingId: state.companyKnowledge.editingId,
       error: state.companyKnowledge.error,
     },
@@ -672,6 +691,7 @@ export function createOfficeViewModel(state) {
     organizationLabel: modeLabels[state.organizationMode],
     organization: toOrganization(state),
     metrics: dashboardMetrics,
+    systemStatus: status,
     scene: {
       // 아래에서 위로 쌓는 순서입니다. 빈 방 위에 가구, 그 위에 서랍.
       background: "assets/office-room.jpg",
